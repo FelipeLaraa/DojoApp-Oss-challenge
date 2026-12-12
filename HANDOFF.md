@@ -4,84 +4,76 @@
 > frontend, nada funciona"). Aquele retrato está DESATUALIZADO. Abaixo, o que
 > realmente funciona hoje, testado no navegador pelo Felipe.
 
-Data: outubro/2026. Leia junto com o CLAUDE.md.
+Data: 12/12/2026. Leia junto com o CLAUDE.md.
 
 ## Resumo em uma linha
 
-O DojoApp pivotou para um hub social de atividade física (B2C, estilo
-Gym Rats + Strava). Várias funções JÁ salvam e funcionam de verdade — não é mais
-protótipo visual.
+O DojoApp é um hub social de atividade física (B2C, estilo Gym Rats + Strava).
+Já tem backend Supabase com login real e registro de treinos reais. O lado
+social (amigos, notificações, reações) ainda roda sobre dados fictícios e
+localStorage.
 
-## O que JÁ funciona (testado)
+## O que JÁ funciona (Supabase)
 
-Salvamento real — este é o ponto que costuma ser mal entendido:
-- O perfil SALVA de verdade. Nome, @usuário, bio, modalidade, peso, altura,
-  faixa, moldura e foto são gravados e persistem ao recarregar a página.
-- A persistência é por perfil: cada personagem guarda suas próprias coisas na
-  chave localStorage `dojoProfile_<id>`. Trocar de perfil não apaga nada.
-- O botão "Salvar Alterações" NÃO é mais teatro. Ele chama `updateUser`, que
-  grava em `dojoUser` (sessão) e em `dojoProfile_<id>` (memória permanente).
+- Login e cadastro reais (e-mail + senha). Sessão persiste. A entrada rápida
+  por personagens foi removida.
+- Perfil SALVA de verdade em `public.profiles` via `updateUser`: nome,
+  @usuário, bio, modalidade, peso, altura, faixa, moldura, emblema, foto
+  (bucket `profile-photos`) e "próximo treino".
+- Registrar atividade (/register): esporte, duração, distância, humor,
+  comentário e foto (comprimida, expira em 60 dias via migration 003). Grava
+  em `activities`. Confirmação antes de salvar. Treinos antigos do
+  localStorage migram sozinhos no login (uma vez).
+- Home (/student): escudo com moldura, streak, tira da semana, CTA "treinei
+  hoje" (coral antes, verde depois), chip de próximo treino, stories de amigos,
+  marcos de sequência, ranking de amigos e feed. Os números do SEU resumo são
+  reais (vêm de `activities`).
+- Calendário: heatmap anual (3 tons, toque abre DaySheet) e histórico mensal
+  navegável (/history/:yyyyMM).
+- Molduras temáticas por esporte (Luta, Levantamento, Corrida, Natação).
+- Navegação lateral no desktop, inferior no mobile. PWA básico (manifest +
+  service worker).
+- Build: `npm run build` (precisa das variáveis VITE_SUPABASE_URL e
+  VITE_SUPABASE_ANON_KEY). Rode sempre antes de commitar.
 
-Foto de perfil:
-- "Trocar foto" lê uma imagem da galeria do aparelho e mostra dentro da moldura
-  escudo. Salva e persiste.
+## O que ainda é FIXO/localStorage (não é dado real)
 
-Login:
-- Entrada rápida com 4 personagens fictícios (Felipe, Thiago, Nicole, Ciclano),
-  definidos em `src/data/characters.js`. Clicar entra como aquele personagem,
-  carregando o perfil salvo dele se já tiver sido editado.
-
-Hub social (o coração do app):
-- Home é um feed social (sem posts, sem curtidas): seu resumo + "Precisa de um
-  empurrão" (amigos inativos) + feed de atividade dos amigos.
-- 3 reações de 1 toque em cada card: Fogo, Força, Cutucar. Cada toque envia a
-  reação ao amigo.
-- Enviar reação/incentivo GRAVA uma notificação no perfil do amigo
-  (`dojoNotifications_<id>`). O ciclo é real entre perfis.
-- Sininho de notificações no topo da Home, com badge de não lidas. Abre painel,
-  marca como visto.
-- Quem recebe pode responder na hora: "Devolver fogo" e "Responder" (mensagem).
-  A resposta volta pro sininho de quem começou. Loop social fechado nos 2 sentidos.
-- Aba Amigos: feed + enviar incentivo (item + mensagem) + notificações recebidas.
-- Perfil público do atleta (`/athlete/:id`): clicar num amigo abre o perfil dele
-  (status, bio, estatísticas), somente leitura.
-
-Molduras temáticas por esporte: Luta, Levantamento, Corrida, Natação — cada uma
-com cor própria e um emblema (SVG) no canto. (São pequenas de propósito; o
-refino visual fica pro agente designer.)
-
-Navegação: lateral no desktop, inferior no mobile.
-
-Build: `npm run build` passa limpo. Rode sempre antes de commitar.
-
-## O que é FIXO/placeholder (ainda não é dado real)
-
-- Status de atividade dos personagens (50 km, 4 dias, Inativo) — fixos em
-  characters.js.
-- Tempos no feed ("há 3 h") — fixos.
-- Estatísticas numéricas do perfil (47 aulas, #12 ranking) — fixas.
-- Botão "Registrar" na Home — placeholder (mostra toast).
-- Barra de progresso de faixa — usa valores padrão.
-
-Tudo isso vira real quando a tela "Registrar atividade" existir.
+- Amigos: os 4 personagens de `src/data/characters.js`, com ~180 dias de
+  treinos sintéticos. Feed, ranking, stories e perfil público (/athlete/:id)
+  mostram esses dados, não pessoas reais. A tabela `friendships` existe no
+  schema mas não é usada.
+- Notificações e incentivos: a UI (sininho, painel, aba Amigos) grava em
+  localStorage (`dojoNotifications_<id>`, `dojoNotifSeen_<id>`). O módulo
+  Supabase (`src/lib/notifications.js`, `useNotifications`) está pronto, mas
+  não foi ligado à UI.
+- Reações Fogo/Força/Cutucar: contador e limite diário em localStorage
+  (`dojoReactionDeltas`, `dojoReactSent_<id>`).
+- Stories vistos: localStorage.
+- Telas herdadas do app-academia sem uso no hub (TeacherHome, AcademyHome,
+  TeacherChecklist) — ainda rotas ativas.
 
 ## Arquitetura de dados (hoje)
 
-Sem backend. Tudo em localStorage:
-- `dojoUser` / `dojoUserType` — sessão atual.
-- `dojoProfile_<id>` — memória permanente de cada perfil (sobrevive a logout).
-- `dojoNotifications_<id>` — notificações recebidas por perfil.
-- `dojoNotifSeen_<id>` — timestamp do último visto (badge de não lidas).
+Supabase (schema em `supabase/schema.sql`, migrations em `supabase/migrations/`,
+rodadas manualmente no SQL Editor):
+- Tabelas: `profiles`, `activities`, `friendships`, `reactions`,
+  `notifications`, `story_views`.
+- Storage: buckets `training-photos` e `profile-photos`.
+- Em uso pelo app hoje: `profiles`, `activities` e os dois buckets.
 
-Limite conhecido: localStorage é por navegador/aparelho. Multi-aparelho e login
-real só com backend (Supabase), que é um passo futuro.
+localStorage (só o que ainda não migrou): notificações, reações, stories vistos
+e o mapa de perfis dos personagens fictícios (`dojoProfile_<id>`).
 
 ## Próximos passos
 
 ### Curto prazo — enriquecer a Home (o Felipe pediu, 13/10/2026)
 
 A Home ganhou peças importantes (streak, tira de frequência, contador de
-reações com limite), mas ainda está simples. Sugestões, por impacto × esforço:
+reações com limite), mas ainda está simples. Sugestões, por impacto × esforço.
+Status em 12/12/2026 (conferido no código): A já feito (o resumo "aulas" não
+existe mais na Home), B feito (CTA "treinei hoje"), D feito (MilestoneCard,
+marcos 7/14/30/50/100/365), G feito (heatmap no perfil público). C, E e F não
+foram verificados como completos — revisar antes de tratar como pendentes.
 
 A. REMOVER / SUBSTITUIR a "20/60 aulas · 33%" do resumo
    É resquício do app-academia antigo. Hoje confunde — "aulas" não faz sentido
@@ -130,13 +122,13 @@ J. Agente DESIGNER (contestador criativo, cara premium)
 
 ### Longo prazo
 
-K. Backend (Supabase) — destrava quase tudo que hoje é "demo"
-   - Login real multi-aparelho (hoje perde ao trocar de celular)
-   - Foto do treino (hoje é placeholder "em breve")
-   - Contador de reações compartilhado de verdade (hoje é local)
-   - Dados reais de amigos (hoje são fixos em characters.js)
-   - Entrada dos agentes code-reviewer e security-auditor
-   É um salto grande. Não é pra amanhã, mas é o próximo horizonte real.
+K. Backend (Supabase) — PARCIALMENTE FEITO
+   Feito: login real multi-aparelho, perfil, treinos e fotos (treino e perfil).
+   Falta:
+   - Amizades reais (`friendships`) no lugar dos personagens fixos
+   - Notificações/incentivos e reações compartilhadas de verdade
+   - Entrada dos agentes code-reviewer e security-auditor (agora faz sentido:
+     há senhas e RLS)
 
 ## Rota pra virar app de celular (sem reescrever)
 
@@ -159,10 +151,10 @@ mais fácil pro mais trabalhoso:
    enquanto não tiver milhares de usuários pedindo performance que PWA/
    Capacitor não dão. Hoje não vale.
 
-O PWA é tão barato que vale fazer já que o Felipe quiser testar o app no
-próprio bolso. Alerta importante: o localStorage é por aparelho, então
-instalar o PWA no celular começa do zero (os dados do navegador do PC
-não migram). Isso só se resolve com o Backend (K acima).
+O PWA básico já existe (manifest + service worker em `public/`). Como login e
+treinos agora estão no Supabase, instalar no celular mantém a conta e os
+treinos. O que ainda é localStorage (notificações, reações) começa do zero em
+cada aparelho até migrar (K acima).
 
 ## Como continuar
 

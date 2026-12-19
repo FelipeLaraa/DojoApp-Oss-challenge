@@ -4,139 +4,102 @@
 > frontend, nada funciona"). Aquele retrato está DESATUALIZADO. Abaixo, o que
 > realmente funciona hoje, testado no navegador pelo Felipe.
 
-Data: outubro/2026. Leia junto com o CLAUDE.md.
+Data: 2026-12-19 (atualizado a partir do código real). Leia junto com o CLAUDE.md.
 
 ## Resumo em uma linha
 
-O DojoApp pivotou para um hub social de atividade física (B2C, estilo
-Gym Rats + Strava). Várias funções JÁ salvam e funcionam de verdade — não é mais
-protótipo visual.
+O DojoApp é um hub social de atividade física (B2C, estilo Gym Rats + Strava).
+Já tem backend Supabase (login real, perfil, treinos, fotos, notificações) e a
+tela Registrar atividade. O que falta ser real: o lado social entre pessoas
+(amigos ainda são personagens fictícios).
 
-## O que JÁ funciona (testado)
+## O que JÁ funciona (conferido no código)
 
-Salvamento real — este é o ponto que costuma ser mal entendido:
-- O perfil SALVA de verdade. Nome, @usuário, bio, modalidade, peso, altura,
-  faixa, moldura e foto são gravados e persistem ao recarregar a página.
-- A persistência é por perfil: cada personagem guarda suas próprias coisas na
-  chave localStorage `dojoProfile_<id>`. Trocar de perfil não apaga nada.
-- O botão "Salvar Alterações" NÃO é mais teatro. Ele chama `updateUser`, que
-  grava em `dojoUser` (sessão) e em `dojoProfile_<id>` (memória permanente).
+Login e conta (Supabase Auth):
+- Cadastro e login por e-mail/senha (`Login.jsx`, `AuthContext.jsx`). Rotas
+  protegidas por `RequireAuth`. A entrada rápida por personagens foi removida.
 
-Foto de perfil:
-- "Trocar foto" lê uma imagem da galeria do aparelho e mostra dentro da moldura
-  escudo. Salva e persiste.
+Perfil (tabela `profiles`):
+- Nome, @usuário, bio, modalidade, peso, altura, faixa, moldura/escudo, emblema
+  e próximo treino gravam via `updateUser` (update real) e persistem.
+- Foto de perfil sobe pro bucket do Supabase Storage.
+- Heatmap anual (6 meses, 3 tons) com DaySheet e histórico mensal navegável
+  (`/history/:yyyyMM`).
 
-Login:
-- Entrada rápida com 4 personagens fictícios (Felipe, Thiago, Nicole, Ciclano),
-  definidos em `src/data/characters.js`. Clicar entra como aquele personagem,
-  carregando o perfil salvo dele se já tiver sido editado.
+Registrar atividade (`/register`, tabela `activities`):
+- Modalidade, duração, distância (km), humor, comentário e foto (comprimida;
+  expira em 60 dias via migration 003). Modal de confirmação antes de salvar.
+- Sequência (streak) e marcos de 7 em 7 dias calculados dos treinos reais, com
+  recompensa visual. Treinos antigos do localStorage migram sozinhos no login.
+- Hook `useActivities` re-busca ao gravar e ao voltar pra aba.
 
-Hub social (o coração do app):
-- Home é um feed social (sem posts, sem curtidas): seu resumo + "Precisa de um
-  empurrão" (amigos inativos) + feed de atividade dos amigos.
-- 3 reações de 1 toque em cada card: Fogo, Força, Cutucar. Cada toque envia a
-  reação ao amigo.
-- Enviar reação/incentivo GRAVA uma notificação no perfil do amigo
-  (`dojoNotifications_<id>`). O ciclo é real entre perfis.
-- Sininho de notificações no topo da Home, com badge de não lidas. Abre painel,
-  marca como visto.
-- Quem recebe pode responder na hora: "Devolver fogo" e "Responder" (mensagem).
-  A resposta volta pro sininho de quem começou. Loop social fechado nos 2 sentidos.
-- Aba Amigos: feed + enviar incentivo (item + mensagem) + notificações recebidas.
-- Perfil público do atleta (`/athlete/:id`): clicar num amigo abre o perfil dele
-  (status, bio, estatísticas), somente leitura.
+Home (`/student`):
+- Hero com escudo, "Treinei hoje" / último treino, sequência, próximo treino,
+  tira da semana — tudo dos treinos reais. Botão leva a /register.
+- Stories dos amigos (só quem tem foto), feed, marco e mini-ranking.
+- Sininho com badge lê `notifications` do Supabase (`useNotifications`).
 
-Molduras temáticas por esporte: Luta, Levantamento, Corrida, Natação — cada uma
-com cor própria e um emblema (SVG) no canto. (São pequenas de propósito; o
-refino visual fica pro agente designer.)
+Perfil público (`/athlete/:id`): heatmap de 6 meses, igual ao do perfil próprio.
 
-Navegação: lateral no desktop, inferior no mobile.
+Navegação: lateral no desktop, inferior no mobile. PWA básico (manifest + sw.js).
 
-Build: `npm run build` passa limpo. Rode sempre antes de commitar.
+Build: `npm run build`. Rode antes de commitar (não rodado nesta atualização
+de docs; só código conferido por leitura).
 
-## O que é FIXO/placeholder (ainda não é dado real)
+## O que é FIXO/demo (ainda não é dado real)
 
-- Status de atividade dos personagens (50 km, 4 dias, Inativo) — fixos em
-  characters.js.
-- Tempos no feed ("há 3 h") — fixos.
-- Estatísticas numéricas do perfil (47 aulas, #12 ranking) — fixas.
-- Botão "Registrar" na Home — placeholder (mostra toast).
-- Barra de progresso de faixa — usa valores padrão.
-
-Tudo isso vira real quando a tela "Registrar atividade" existir.
+- Amigos: os 4 personagens de `src/data/characters.js` (com ~180 dias de
+  treinos sintéticos). Tabela `friendships` existe no SQL mas nenhum código
+  usa. Feed de amigos, Ranking, Friends e `/athlete/:id` leem desses
+  personagens.
+- Reações Fogo/Força/Cutucar: contador e limites diários em localStorage
+  (`dojoReactionDeltas`, `dojoReactSent_<id>`). Tabelas `reactions` e
+  `story_views` existem no SQL, sem uso no código.
+- Incentivos da aba Amigos: `sendIncentive` ainda grava em localStorage
+  (`dojoNotifications_<id>`), enquanto o sininho lê do Supabase — não se
+  encontram. `addNotification` (lib/notifications.js) existe, mas ninguém chama.
+- Ranking: sobre personagens fictícios + você.
+- Resquícios do app-academia: TeacherHome, AcademyHome (mock), TeacherChecklist
+  e título "Academia de Artes Marciais" no App.jsx.
+- `Profile.jsx` tem um toast "Vamos avisar" (plano competidor),
+  placeholder.
 
 ## Arquitetura de dados (hoje)
 
-Sem backend. Tudo em localStorage:
-- `dojoUser` / `dojoUserType` — sessão atual.
-- `dojoProfile_<id>` — memória permanente de cada perfil (sobrevive a logout).
-- `dojoNotifications_<id>` — notificações recebidas por perfil.
-- `dojoNotifSeen_<id>` — timestamp do último visto (badge de não lidas).
+Supabase: `profiles`, `activities`, `friendships`, `reactions`, `notifications`,
+`story_views` (RLS em todas), buckets `training-photos` e de foto de perfil.
+SDK via esm.sh (src/lib/supabase.js), não via npm. Env no `.env`
+(modelo em `.env.example`). SQL: `supabase/schema.sql` + `migrations/001..003`,
+rodadas à mão no SQL Editor (a 003 pede, opcional, cron diário de expiração).
 
-Limite conhecido: localStorage é por navegador/aparelho. Multi-aparelho e login
-real só com backend (Supabase), que é um passo futuro.
+localStorage (só o que sobrou): reações, limites de reação, incentivos da aba
+Amigos e `dojoProfile_<id>` dos personagens fictícios.
 
 ## Próximos passos
 
-### Curto prazo — enriquecer a Home (o Felipe pediu, 13/10/2026)
+Já entregue desde a versão anterior deste documento: Registrar atividade,
+"Treinei hoje" e último treino na Home (B, E), marcos de sequência (D),
+heatmap no perfil público (G), backend Supabase com login real e fotos (parte
+de K).
 
-A Home ganhou peças importantes (streak, tira de frequência, contador de
-reações com limite), mas ainda está simples. Sugestões, por impacto × esforço:
+### Curto prazo
 
-A. REMOVER / SUBSTITUIR a "20/60 aulas · 33%" do resumo
-   É resquício do app-academia antigo. Hoje confunde — "aulas" não faz sentido
-   num hub genérico. Opções: substituir por "meta da semana" (ex: 4 treinos,
-   1/4 ✓) OU remover até existir meta real.
-
-B. "Treinou hoje?" em destaque no resumo
-   Antes do treino de hoje: botão grande "Treinei hoje" direto no resumo.
-   Depois do treino: "✓ Treino de hoje · há Xh · Natação" como memória.
-   Pequeno, muda MUITO a sensação de uso diário.
-
-C. Selo "✓ hoje" nos amigos que treinaram no dia
-   Prova social forte. Olhar na Home e ver quem já se mexeu puxa a sua vez.
-
-D. Marcos de sequência celebrados
-   7 / 14 / 30 / 100 dias ganham badge visual (brilho, confete, cor especial)
-   em vez de só mudar o número do hit. Hoje 1 e 42 têm "o mesmo peso visual".
-
-E. "Último treino" no resumo
-   Linha curta: "último: há 2h · Natação · 45 min". Transforma o registro em
-   memória viva, não só número que subiu.
-
-F. Hierarquia no feed
-   Quem bateu marco hoje aparece no topo com destaque. Quem está em alta
-   (streak subindo) ganha ênfase. Hoje tudo tem o mesmo peso.
-
-G. Perfil público do atleta (/athlete/:id) ganha a tira de frequência
-   Já aparece na Home e Ranking. Falta esse último lugar.
+1. Amigos reais: usar `friendships` no lugar de `characters.js` (feed, Ranking,
+   Friends, `/athlete/:id`). É o que falta pro app ser social de verdade.
+2. Ligar reações e incentivos ao Supabase (`reactions`, `addNotification`) —
+   hoje o incentivo não chega no sininho.
+3. Meta semanal real (H). O resumo "20/60 aulas" já saiu da Home; falta o
+   substituto.
+4. Selo "✓ hoje" nos amigos (C) e hierarquia no feed (F) — só fazem sentido
+   com amigos reais.
 
 ### Médio prazo
 
-H. Sistema de metas semanais/mensais
-   "Sua meta: 4 treinos esta semana · 1/4 ✓". Alimenta uma barra de
-   progressão REAL (substitui a de "aulas" chumbada). Combustível do motor
-   Duolingo.
-
-I. Ideia guardada: moldura reage à ausência
-   Moldura esfria/apaga quando o usuário fica tempo sem treinar e esquenta ao
-   voltar. Liga visualmente com o streak. Conversamos sobre isso em 13/10;
-   encaixa depois do loop registro+streak estar bem assentado.
-
-J. Agente DESIGNER (contestador criativo, cara premium)
-   Já previsto no CLAUDE.md. Com a Home esticada, é a hora dele passar o olho
-   crítico (cores, tipografia, hierarquia visual, conceito). Mandato de
-   discordar; não é "fazer bonito", é desafiar escolhas.
-
-### Longo prazo
-
-K. Backend (Supabase) — destrava quase tudo que hoje é "demo"
-   - Login real multi-aparelho (hoje perde ao trocar de celular)
-   - Foto do treino (hoje é placeholder "em breve")
-   - Contador de reações compartilhado de verdade (hoje é local)
-   - Dados reais de amigos (hoje são fixos em characters.js)
-   - Entrada dos agentes code-reviewer e security-auditor
-   É um salto grande. Não é pra amanhã, mas é o próximo horizonte real.
+- H. Metas semanais/mensais com barra de progresso real.
+- I. Ideia guardada: moldura reage à ausência (esfria sem treinar).
+- J. Agente DESIGNER (contestador criativo, cara premium).
+- Agentes code-reviewer e security-auditor (já há senhas e dados no Supabase).
+- Limpar telas legadas de academia (Teacher/Academy).
 
 ## Rota pra virar app de celular (sem reescrever)
 
@@ -159,13 +122,13 @@ mais fácil pro mais trabalhoso:
    enquanto não tiver milhares de usuários pedindo performance que PWA/
    Capacitor não dão. Hoje não vale.
 
-O PWA é tão barato que vale fazer já que o Felipe quiser testar o app no
-próprio bolso. Alerta importante: o localStorage é por aparelho, então
-instalar o PWA no celular começa do zero (os dados do navegador do PC
-não migram). Isso só se resolve com o Backend (K acima).
+Status: o passo 1 (PWA) já existe — manifest.webmanifest, sw.js e ícones em
+public/. Como login e treinos agora vivem no Supabase, o app instalado no
+celular entra com a mesma conta e vê os mesmos dados.
 
 ## Como continuar
 
-Leia o CLAUDE.md para o modo de trabalho. Rode o app com `npm run dev`. Antes de
+Leia o CLAUDE.md para o modo de trabalho. Rode o app com `npm run dev` (precisa do
+`.env` com as chaves do Supabase). Antes de
 qualquer commit, `npm run build`. Commits pequenos. Não reconstrua o que já
-funciona — especialmente o salvamento, que está correto.
+funciona — especialmente o salvamento de perfil e treinos, que está correto.

@@ -29,26 +29,39 @@ A Nicole (plugin) traz o julgamento geral. Aqui fica só o específico do Dojo:
 ## Estado real do código
 
 Base gerada por vibe coding (Hostinger Horizons), reconstruída peça a peça.
-Stack: React 18 + Vite 4, Tailwind, react-router, framer-motion, lucide-react.
-Persistência: localStorage, com MEMÓRIA POR PERFIL (chave dojoProfile_<id>).
-NÃO existe ainda: backend, banco de dados, autenticação real.
+Stack: React 18 + Vite 4, Tailwind, react-router, framer-motion, lucide-react,
+Supabase (supabase-js via esm.sh). PWA instalável (manifest + sw.js).
+Persistência: Supabase (Auth e-mail/senha, tabelas profiles/activities/
+notifications, buckets de foto; RLS). Schema em supabase/schema.sql e
+supabase/migrations/. Variáveis em .env (VITE_SUPABASE_URL / _ANON_KEY).
+AINDA em localStorage: amigos fictícios, reações e notificações enviadas aos
+amigos (ver HANDOFF.md). Backend próprio e testes automatizados não existem.
 
 Telas funcionando:
-- Login: entrada rápida com 4 personagens fictícios (Felipe, Thiago, Nicole,
-  Ciclano) em src/data/characters.js. Cada um tem faixa, moldura, modalidade,
-  bio e status de atividade.
-- Perfil: foto da galeria, @usuário, biografia (150 chars), modalidade principal,
-  molduras temáticas por esporte (Luta/Levantamento/Corrida/Natação) com emblema.
-  Ordem: foto, informações/bio, molduras, progresso, estatísticas, salvar.
-- Amigos: feed dos amigos com status, enviar incentivo (item + mensagem), perfil
-  público do atleta (/athlete/:id), notificações recebidas.
-- Home (feed social): seu resumo + botão Registrar (placeholder), "Precisa de um
-  empurrão" (inativos), feed de atividade dos amigos. 3 reações de 1 toque
-  (Fogo/Força/Cutucar). Sininho de notificações com badge + responder/devolver.
-- Navegação: lateral no desktop, inferior no mobile. Aba Amigos incluída.
+- Login: cadastro e entrada reais (Supabase Auth). Os 4 personagens fictícios
+  (Felipe, Thiago, Nicole, Ciclano, em src/data/characters.js) NÃO são mais
+  login: viram amigos fictícios do feed e perfis públicos, com ~180 dias de
+  treinos sintéticos.
+- Treinar (/register, RegisterActivity): registra treino de verdade (esporte,
+  duração, km, comentário, humor, foto com compressão e expiração de 60 dias),
+  com modal de confirmação. Grava em `activities` e alimenta streak, tira de
+  frequência e heatmap. Migra treinos antigos do localStorage no login.
+- Perfil: foto, @usuário, bio, modalidade, escudo/moldura por esporte,
+  estatísticas reais, heatmap anual (3 tons + DaySheet), histórico mensal
+  (/history/:yyyyMM). Salva em `profiles`.
+- Amigos: feed, "Incentivar amigos" (lista compacta: empurrão/em alta),
+  perfil público (/athlete/:id) com heatmap de 6 meses, sininho.
+- Home (feed social): resumo real do usuário, "Treinar" (câmera direto),
+  próximo treino (chip), stories da semana (só amigos com story), marcos de
+  sequência, feed de amigos, 3 reações (Fogo/Força/Cutucar), sininho.
+- Ranking: período (semana/mês), mini-ranking nos amigos.
+- Navegação: lateral no desktop, inferior no mobile (Treinar, Ranking, Amigos...).
+- Existem rotas legadas do app-academia (/teacher, /academy,
+  /teacher-checklist) ainda no código; fora do foco B2C atual.
 
-Dados fixos que viram reais quando houver "Registrar atividade": status
-(50 km, 4 dias, etc.), tempos ("há 3 h"), estatísticas do perfil.
+Ainda fixo/mock: amigos (characters.js), reações e notificações entre perfis
+(localStorage, só local), tabelas `friendships`/`reactions` criadas no schema
+mas ainda sem uso no front.
 
 ## Modo de trabalho (combinado com o Felipe)
 
@@ -104,9 +117,14 @@ entra quando o resultado é visual.
 
 ## Próximos passos
 
-1. Registrar atividade — torna os status e tempos reais (destrava a gamificação).
-2. Agente designer — cara premium depois do núcleo pronto.
-3. Backend (Supabase) — login real, dados multi-aparelho; aí entram os revisores.
+Feito: Registrar atividade; backend Supabase (login real, atividades,
+perfis, notificações em lib/hooks); PWA.
+1. Amigos reais — usar `friendships`/`reactions` no front e ligar o sininho
+   (NotificationBell/Panel, Friends) ao Supabase; tirar o mock de characters.js.
+2. Metas semanais e enriquecimento da Home (ver HANDOFF.md).
+3. Agente designer — cara premium.
+4. Criar code-reviewer e security-auditor (backend já existe; segurança é
+   obrigatória com dados/senhas).
 
 ## Pendências anotadas
 

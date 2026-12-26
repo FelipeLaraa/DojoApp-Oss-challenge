@@ -4,7 +4,7 @@
 > frontend, nada funciona"). Aquele retrato está DESATUALIZADO. Abaixo, o que
 > realmente funciona hoje, testado no navegador pelo Felipe.
 
-Data: outubro/2026. Leia junto com o CLAUDE.md.
+Data: 2026-12-25 (código verificado até o último commit de 30/10/2026). Leia junto com o CLAUDE.md.
 
 ## Resumo em uma linha
 
@@ -12,76 +12,73 @@ O DojoApp pivotou para um hub social de atividade física (B2C, estilo
 Gym Rats + Strava). Várias funções JÁ salvam e funcionam de verdade — não é mais
 protótipo visual.
 
-## O que JÁ funciona (testado)
+## O que JÁ funciona (conferido no código)
 
-Salvamento real — este é o ponto que costuma ser mal entendido:
-- O perfil SALVA de verdade. Nome, @usuário, bio, modalidade, peso, altura,
-  faixa, moldura e foto são gravados e persistem ao recarregar a página.
-- A persistência é por perfil: cada personagem guarda suas próprias coisas na
-  chave localStorage `dojoProfile_<id>`. Trocar de perfil não apaga nada.
-- O botão "Salvar Alterações" NÃO é mais teatro. Ele chama `updateUser`, que
-  grava em `dojoUser` (sessão) e em `dojoProfile_<id>` (memória permanente).
+Backend Supabase (desde 26/10/2026):
+- Login real por e-mail/senha (cadastro + entrada), sessão persistente
+  (`AuthContext`). A entrada rápida por personagens saiu do Login.
+- Perfil SALVA em `profiles` via `updateUser` (nome, @usuário, bio, modalidade,
+  faixa, moldura/escudo, foto no bucket de storage, próximo treino).
+- Treinos (`activities`): Treinar (/register) grava esporte, duração, km,
+  comentário, humor e foto (comprimida, expira em 60 dias), com modal de
+  confirmação. `useActivities` refaz a leitura ao gravar e ao voltar à aba.
+  Migração única localStorage -> Supabase no login.
+- Notificações: `lib/notifications.js` + `useNotifications` (Supabase) prontos.
+- RLS por tabela; schema em `supabase/schema.sql` + `migrations/001-003`.
+  Para rodar: copiar `.env.example` para `.env` com URL e anon key.
 
-Foto de perfil:
-- "Trocar foto" lê uma imagem da galeria do aparelho e mostra dentro da moldura
-  escudo. Salva e persiste.
+Dados que agora são reais (vêm dos treinos registrados):
+- Streak, tira de frequência/semana, stories da semana, estatísticas do
+  perfil, heatmap anual (3 tons, DaySheet), histórico mensal (/history/:yyyyMM),
+  ranking por período, marcos de sequência na Home.
 
-Login:
-- Entrada rápida com 4 personagens fictícios (Felipe, Thiago, Nicole, Ciclano),
-  definidos em `src/data/characters.js`. Clicar entra como aquele personagem,
-  carregando o perfil salvo dele se já tiver sido editado.
+Hub social:
+- Home: resumo real, botão Treinar (câmera direto), chip de próximo treino,
+  stories de amigos, "Precisa de um empurrão", feed de amigos, 3 reações
+  (Fogo/Força/Cutucar) com limite diário, sininho com badge.
+- Amigos: "Incentivar amigos" (lista compacta, abas empurrão/em alta), feed,
+  ranking dos amigos. Perfil público (/athlete/:id) com heatmap de 6 meses.
+- Molduras temáticas por esporte (Luta, Levantamento, Corrida, Natação).
+- Navegação lateral (desktop) / inferior (mobile). PWA instalável
+  (manifest + `sw.js`, cache dojo-v2).
 
-Hub social (o coração do app):
-- Home é um feed social (sem posts, sem curtidas): seu resumo + "Precisa de um
-  empurrão" (amigos inativos) + feed de atividade dos amigos.
-- 3 reações de 1 toque em cada card: Fogo, Força, Cutucar. Cada toque envia a
-  reação ao amigo.
-- Enviar reação/incentivo GRAVA uma notificação no perfil do amigo
-  (`dojoNotifications_<id>`). O ciclo é real entre perfis.
-- Sininho de notificações no topo da Home, com badge de não lidas. Abre painel,
-  marca como visto.
-- Quem recebe pode responder na hora: "Devolver fogo" e "Responder" (mensagem).
-  A resposta volta pro sininho de quem começou. Loop social fechado nos 2 sentidos.
-- Aba Amigos: feed + enviar incentivo (item + mensagem) + notificações recebidas.
-- Perfil público do atleta (`/athlete/:id`): clicar num amigo abre o perfil dele
-  (status, bio, estatísticas), somente leitura.
+Build: `npm run build` (o script chama `tools/generate-llms.js || true`; a
+pasta `tools/` não existe no repo, o `|| true` ignora). Rode antes de commitar.
 
-Molduras temáticas por esporte: Luta, Levantamento, Corrida, Natação — cada uma
-com cor própria e um emblema (SVG) no canto. (São pequenas de propósito; o
-refino visual fica pro agente designer.)
+## O que ainda é FIXO/mock/local
 
-Navegação: lateral no desktop, inferior no mobile.
-
-Build: `npm run build` passa limpo. Rode sempre antes de commitar.
-
-## O que é FIXO/placeholder (ainda não é dado real)
-
-- Status de atividade dos personagens (50 km, 4 dias, Inativo) — fixos em
-  characters.js.
-- Tempos no feed ("há 3 h") — fixos.
-- Estatísticas numéricas do perfil (47 aulas, #12 ranking) — fixas.
-- Botão "Registrar" na Home — placeholder (mostra toast).
-- Barra de progresso de faixa — usa valores padrão.
-
-Tudo isso vira real quando a tela "Registrar atividade" existir.
+- Amigos: os 4 personagens de `characters.js` (com ~180 dias de treinos
+  sintéticos). As tabelas `friendships` e `reactions` existem no schema, mas
+  o front não as usa ainda.
+- Reações e envio de incentivo entre perfis: ficam em localStorage
+  (`dojoNotifications_<id>`, `dojoNotifSeen_<id>`, contadores de reação) —
+  só funcionam no aparelho. `NotificationBell`, `NotificationPanel` e
+  `Friends.jsx` ainda leem/escrevem localStorage, mesmo com a lib Supabase pronta.
+- Stories vistos (`FriendsStories`) em localStorage.
+- Perfil: botão "plano competidor" só mostra toast ("Vamos avisar").
+- Treinar: opção marcada "em breve" na tela de registro (RegisterActivity).
+- Rotas legadas do app-academia (/teacher, /academy, /teacher-checklist):
+  código antigo, fora do foco atual.
 
 ## Arquitetura de dados (hoje)
 
-Sem backend. Tudo em localStorage:
-- `dojoUser` / `dojoUserType` — sessão atual.
-- `dojoProfile_<id>` — memória permanente de cada perfil (sobrevive a logout).
-- `dojoNotifications_<id>` — notificações recebidas por perfil.
-- `dojoNotifSeen_<id>` — timestamp do último visto (badge de não lidas).
-
-Limite conhecido: localStorage é por navegador/aparelho. Multi-aparelho e login
-real só com backend (Supabase), que é um passo futuro.
+- Supabase: `profiles`, `activities`, `notifications` (+ `friendships`,
+  `reactions`, `story_views` no schema), buckets de fotos.
+- localStorage: só o que está listado em "FIXO/mock/local" acima
+  (`dojoProfile_<id>` serve só aos personagens fictícios).
+- Limite conhecido: notificações/reações entre perfis ainda não cruzam
+  aparelhos até migrarem pro Supabase.
 
 ## Próximos passos
 
-### Curto prazo — enriquecer a Home (o Felipe pediu, 13/10/2026)
+### Curto prazo — amigos reais + enriquecer a Home (o Felipe pediu, 13/10/2026)
 
-A Home ganhou peças importantes (streak, tira de frequência, contador de
-reações com limite), mas ainda está simples. Sugestões, por impacto × esforço:
+0. Amigos reais: usar `friendships`/`reactions` e ligar sininho/Incentivar ao
+   Supabase (hoje localStorage), substituindo characters.js.
+
+Registrar atividade JÁ existe (Treinar). A Home ganhou streak, tira de
+frequência, stories, marcos e contador de reações, mas ainda dá pra evoluir
+(itens abaixo; B, C e D parcialmente atendidos — conferir antes de fazer). Sugestões, por impacto × esforço:
 
 A. REMOVER / SUBSTITUIR a "20/60 aulas · 33%" do resumo
    É resquício do app-academia antigo. Hoje confunde — "aulas" não faz sentido
@@ -109,7 +106,7 @@ F. Hierarquia no feed
    (streak subindo) ganha ênfase. Hoje tudo tem o mesmo peso.
 
 G. Perfil público do atleta (/athlete/:id) ganha a tira de frequência
-   Já aparece na Home e Ranking. Falta esse último lugar.
+   Já aparece na Home e Ranking. O perfil público já tem o heatmap de 6 meses; a tira de frequência em si ainda não.
 
 ### Médio prazo
 
@@ -130,13 +127,11 @@ J. Agente DESIGNER (contestador criativo, cara premium)
 
 ### Longo prazo
 
-K. Backend (Supabase) — destrava quase tudo que hoje é "demo"
-   - Login real multi-aparelho (hoje perde ao trocar de celular)
-   - Foto do treino (hoje é placeholder "em breve")
+K. Backend (Supabase) — PARCIALMENTE FEITO (login, perfis, treinos, fotos,
+   notificações em lib). Falta:
    - Contador de reações compartilhado de verdade (hoje é local)
    - Dados reais de amigos (hoje são fixos em characters.js)
-   - Entrada dos agentes code-reviewer e security-auditor
-   É um salto grande. Não é pra amanhã, mas é o próximo horizonte real.
+   - Entrada dos agentes code-reviewer e security-auditor (agora relevante)
 
 ## Rota pra virar app de celular (sem reescrever)
 
@@ -144,7 +139,7 @@ O app já foi construído mobile-first (viewport 375px, nav flutuante, touch
 targets grandes). O trabalho pesado já está feito. Rota recomendada, do
 mais fácil pro mais trabalhoso:
 
-1. **PWA** (grátis, 1-2h). Adicionar manifest + service worker. O usuário
+1. **PWA** (FEITO; grátis, 1-2h). Adicionar manifest + service worker. O usuário
    abre o app no navegador do celular → "Adicionar à tela inicial" → vira
    ícone com splash, abre fullscreen sem barra do navegador, funciona
    offline. Zero loja, zero custo. Limite: notificação push limitada no
@@ -159,13 +154,13 @@ mais fácil pro mais trabalhoso:
    enquanto não tiver milhares de usuários pedindo performance que PWA/
    Capacitor não dão. Hoje não vale.
 
-O PWA é tão barato que vale fazer já que o Felipe quiser testar o app no
-próprio bolso. Alerta importante: o localStorage é por aparelho, então
-instalar o PWA no celular começa do zero (os dados do navegador do PC
-não migram). Isso só se resolve com o Backend (K acima).
+O PWA JÁ foi feito (16/10/2026, cache `dojo-v2`). Com Supabase, perfil e
+treinos acompanham o login em qualquer aparelho; o que ainda é local
+(amigos/reações/notificações entre perfis) começa do zero em cada aparelho.
 
 ## Como continuar
 
-Leia o CLAUDE.md para o modo de trabalho. Rode o app com `npm run dev`. Antes de
+Leia o CLAUDE.md para o modo de trabalho. Crie `.env` a partir de `.env.example`
+e rode o app com `npm run dev`. Antes de
 qualquer commit, `npm run build`. Commits pequenos. Não reconstrua o que já
 funciona — especialmente o salvamento, que está correto.

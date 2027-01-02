@@ -30,25 +30,46 @@ A Nicole (plugin) traz o julgamento geral. Aqui fica só o específico do Dojo:
 
 Base gerada por vibe coding (Hostinger Horizons), reconstruída peça a peça.
 Stack: React 18 + Vite 4, Tailwind, react-router, framer-motion, lucide-react.
-Persistência: localStorage, com MEMÓRIA POR PERFIL (chave dojoProfile_<id>).
-NÃO existe ainda: backend, banco de dados, autenticação real.
+Backend: Supabase (auth e-mail/senha, Postgres com RLS, Storage). O SDK vem via
+esm.sh (`src/lib/supabase.js`), sem npm install; precisa de `VITE_SUPABASE_URL` e
+`VITE_SUPABASE_ANON_KEY`. SQL em `supabase/schema.sql` + `supabase/migrations/`
+(Felipe roda no SQL Editor). PWA básico: `public/manifest.webmanifest` + `sw.js`.
 
-Telas funcionando:
-- Login: entrada rápida com 4 personagens fictícios (Felipe, Thiago, Nicole,
-  Ciclano) em src/data/characters.js. Cada um tem faixa, moldura, modalidade,
-  bio e status de atividade.
-- Perfil: foto da galeria, @usuário, biografia (150 chars), modalidade principal,
-  molduras temáticas por esporte (Luta/Levantamento/Corrida/Natação) com emblema.
-  Ordem: foto, informações/bio, molduras, progresso, estatísticas, salvar.
-- Amigos: feed dos amigos com status, enviar incentivo (item + mensagem), perfil
-  público do atleta (/athlete/:id), notificações recebidas.
-- Home (feed social): seu resumo + botão Registrar (placeholder), "Precisa de um
-  empurrão" (inativos), feed de atividade dos amigos. 3 reações de 1 toque
-  (Fogo/Força/Cutucar). Sininho de notificações com badge + responder/devolver.
-- Navegação: lateral no desktop, inferior no mobile. Aba Amigos incluída.
+O que vive no Supabase (real, multi-aparelho):
+- Login/cadastro reais (e-mail + senha, @usuário) — `AuthContext`.
+- Perfil (`profiles`): nome, @usuário, bio, modalidade, faixa, moldura, foto
+  (bucket `profile-photos`), próximo treino.
+- Treinos (`activities`) via `src/lib/activity.js` + hook `useActivities`, com foto
+  (bucket `training-photos`, comprimida, expira em 60 dias) e mood. Migração
+  one-shot dos treinos antigos do localStorage no login.
+- Notificações: `src/lib/notifications.js` + hook `useNotifications` (tabela
+  `notifications`).
 
-Dados fixos que viram reais quando houver "Registrar atividade": status
-(50 km, 4 dias, etc.), tempos ("há 3 h"), estatísticas do perfil.
+Ainda em localStorage / dados fictícios:
+- Amigos do feed são os 4 personagens fictícios de `src/data/characters.js` (com
+  ~180 dias de treinos sintéticos). A tabela `friendships` existe no schema, mas
+  nenhuma tela a usa ainda.
+- Friends.jsx ainda grava incentivos em `dojoNotifications_<id>`; Ranking e
+  AthleteProfile leem `dojoProfile_<id>`; reações (Fogo/Força/Cutucar) e limite
+  diário em `src/lib/reactions.js` (localStorage).
+- Telas de professor/academia (TeacherHome, AcademyHome, TeacherChecklist) são
+  resquício do app-academia, com dados mock.
+
+Telas:
+- Login: cadastro/entrada reais por e-mail e senha (a entrada rápida por
+  personagem saiu).
+- Home (`/student`, "Seu dia"): escudo do perfil, CTA Registrar, streak, semana
+  (stories), chip de próximo treino, marcos, amigos com story, ranking e feed.
+- Registrar atividade (`/register`): modalidade, duração/distância, comentário,
+  mood, foto, modal de confirmação; grava no Supabase. Fonte de streak e tempos.
+- Perfil: foto, @usuário, bio (150), modalidade, molduras por esporte, heatmap
+  anual (3 tons + DaySheet), histórico mensal (`/history/:yyyyMM`), teaser Pro.
+- Amigos: feed, enviar incentivo, lista compacta de quem cutucar, notificações.
+- Perfil público (`/athlete/:id`): bio, heatmap de 6 meses, DaySheet.
+- Ranking (`/ranking`) e navegação (lateral no desktop, inferior no mobile).
+
+Ainda fixo/mock: status dos personagens, estatísticas numéricas do perfil,
+contador de reações dos amigos, Pro "em breve".
 
 ## Modo de trabalho (combinado com o Felipe)
 
@@ -87,7 +108,7 @@ como escritas.
   pra direção de vídeo curto.
 - Alex PM (.claude/agents/alex-pm.md): PM sênior. Opportunity Assessment
   formal pra decisões de produto, veredito Build / Explore / Defer / Kill.
-- A criar quando entrar backend: code-reviewer e security-auditor (ver repo
+- A criar (backend Supabase já existe): code-reviewer e security-auditor (ver repo
   addyosmani/agent-skills). O security vira obrigatório com dados/senhas.
 
 ## Fluxo Nicole 2 passos (telas visuais)
@@ -104,9 +125,13 @@ entra quando o resultado é visual.
 
 ## Próximos passos
 
-1. Registrar atividade — torna os status e tempos reais (destrava a gamificação).
+1. Amizades reais (Supabase `friendships`) — trocar os personagens fictícios por
+   amigos de verdade; reações e incentivos passam a gravar no banco.
 2. Agente designer — cara premium depois do núcleo pronto.
-3. Backend (Supabase) — login real, dados multi-aparelho; aí entram os revisores.
+3. Revisores (code-reviewer e security-auditor) — o backend já existe, então
+   entram agora (security é obrigatório com dados/senhas).
+
+(Já entregues: Registrar atividade, login real e backend Supabase.)
 
 ## Pendências anotadas
 
